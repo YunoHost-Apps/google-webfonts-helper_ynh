@@ -1,0 +1,19 @@
+#:schema https://github.com/YunoHost/apps/raw/main/schemas/config_panel.v1.schema.json
+
+version = "1.0"
+
+[main]
+name.en = "Google Fonts API"
+name.fr = "API Google Fonts"
+services = ["__APP__"]
+
+	[main.api]
+
+		[main.api.api_key]
+		ask.en = "Google Fonts API key"
+		ask.fr = "Clé d'API Google Fonts"
+		help.en = "Optional. Empty (default) lists the catalog via Google's public font metadata. A free 'Web Fonts Developer API' key from https://console.cloud.google.com/apis/library/webfonts.googleapis.com switches the list to the official API."
+		help.fr = "Optionnel. Vide (défaut), le catalogue vient des métadonnées publiques de Google. Une clé gratuite « Web Fonts Developer API » sur https://console.cloud.google.com/apis/library/webfonts.googleapis.com bascule la liste sur l'API officielle."
+		type = "string"
+		optional = true
+		bind = "GOOGLE_FONTS_API_KEY:/var/www/__APP__/.env"

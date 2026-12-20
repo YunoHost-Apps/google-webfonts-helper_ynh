@@ -1,0 +1,3 @@
+By default (no API key) the font list comes from Google's public font metadata, fetched at service start and refreshed weekly by `/etc/cron.d/__APP__`. To switch the list to the official Web Fonts Developer API, open the app's config panel in the webadmin and paste a free key (created at <https://console.cloud.google.com/apis/library/webfonts.googleapis.com>) into the Google Fonts API key field. The service restarts automatically. Clearing the field returns to the keyless public-metadata mode.
+
+The key lives in `__INSTALL_DIR__/.env`, the font archive cache in the app data directory. Logs are in `/var/log/__APP__/__APP__.log`.

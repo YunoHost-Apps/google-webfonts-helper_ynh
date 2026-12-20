@@ -8,11 +8,9 @@ source _common.sh
 source /usr/share/yunohost/helpers
 
 #=================================================
-# INSTALL DEPENDENCIES
+# ENSURE SETTINGS EXIST EVEN WHEN THE QUESTION WAS LEFT EMPTY
 #=================================================
-ynh_script_progression "Installing dependencies..."
-
-ynh_nodejs_install
+ynh_app_setting_set_default --key=api_key --value=""
 
 #=================================================
 # DOWNLOAD, CHECK AND UNPACK SOURCE
@@ -21,45 +19,49 @@ ynh_script_progression "Setting up source files..."
 
 ynh_setup_source --dest_dir="$install_dir"
 
+chown -R "$app:www-data" "$install_dir"
+
+#=================================================
+# BUILD
+#=================================================
+ynh_script_progression "Building $app (this takes a while)..."
+
+build_gwfh
+
 #=================================================
 # APP INITIAL CONFIGURATION
 #=================================================
-#ynh_script_progression "Adding $app's configuration files..."
+ynh_script_progression "Adding $app's configuration files..."
 
-#ynh_config_add --template="some_config_file" --destination="$install_dir/some_config_file"
+ynh_config_add --template="env" --destination="$install_dir/.env"
+chmod 600 "$install_dir/.env"
+chown root:root "$install_dir/.env"
+
+ynh_config_add --template="start.sh" --destination="$install_dir/start.sh"
+chmod 755 "$install_dir/start.sh"
+
+mkdir -p "$data_dir/cachedFonts"
+chown -R "$app:$app" "$data_dir"
 
 #=================================================
 # SYSTEM CONFIGURATION
 #=================================================
 ynh_script_progression "Adding system configurations related to $app..."
 
-# Create a dedicated NGINX config using the conf/nginx.conf template
 ynh_config_add_nginx
 
-# Create a dedicated systemd config
 ynh_config_add_systemd
 
-yunohost service add "$app" --description="Self-Host Google Fonts" --log="/var/log/$app/$app.log"
+yunohost service add "$app" --description="Google Webfonts Helper" --log="/var/log/$app/$app.log"
 
-#=================================================
-# INSTALL GOOGLE WENFONTES
-#=================================================
-ynh_script_progression "Installing the app..."
-
-pushd "$install_dir"
- 	ynh_hide_warnings npm install
- 	ynh_hide_warnings npm install -g bower grunt@0.4.5 grunt-cli@1.2.0
- 	ynh_hide_warnings bower install
-	ynh_hide_warnings grunt build
-popd
+ynh_config_add_logrotate
 
 #=================================================
 # START SYSTEMD SERVICE
 #=================================================
 ynh_script_progression "Starting $app's systemd service..."
 
-# Start a systemd service
-ynh_systemctl --service="$app" --action="start"
+ynh_systemctl --service="$app" --action="start" --wait_until="Express server listening"
 
 #=================================================
 # END OF SCRIPT
