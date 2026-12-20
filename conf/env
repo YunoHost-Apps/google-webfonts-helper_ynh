@@ -1,0 +1,5 @@
+NODE_ENV=production
+IP=127.0.0.1
+PORT=__PORT__
+GOOGLE_FONTS_API_KEY=__API_KEY__
+CACHE_DIR=__DATA_DIR__/cachedFonts

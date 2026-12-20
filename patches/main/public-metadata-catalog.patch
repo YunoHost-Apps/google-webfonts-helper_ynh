@@ -1,0 +1,74 @@
+diff --git a/server/logic/fetchGoogleFonts.ts b/server/logic/fetchGoogleFonts.ts
+index 1c41023..4f9afe3 100644
+--- a/server/logic/fetchGoogleFonts.ts
++++ b/server/logic/fetchGoogleFonts.ts
+@@ -45,12 +45,15 @@ export async function fetchGoogleFonts(): Promise<IFontItem[]> {
+   if (config.GOOGLE_FONTS_USE_TEST_JSON) {
+     const localPath = path.join(config.ROOT, "test/googlefonts.json");
+ 
+-    if (config.ENV !== "test") {
+-      console.warn(`fetchGoogleFonts is using local "${localPath}"`);
++    try {
++      const meta = await fetchPublicMetadata();
++      console.log(`fetchGoogleFonts: loaded ${meta.length} families from fonts.google.com public metadata`);
++      return transform(toWebfontsData(meta));
++    } catch (e) {
++      console.warn(`fetchGoogleFonts: public metadata fetch failed (${(e as Error).message}); using local "${localPath}"`);
++      const testJson = await fs.readFile(localPath);
++      return transform(JSON.parse(testJson.toString()));
+     }
+-
+-    const testJson = await fs.readFile(localPath);
+-    return transform(JSON.parse(testJson.toString()));
+   }
+ 
+   return asyncRetry(
+@@ -86,3 +89,48 @@ function transform(resData: IGoogleFontsRes): IFontItem[] {
+     };
+   });
+ }
++
++// keyless catalog via Google's public font metadata (no API key needed)
++
++async function fetchPublicMetadata(): Promise<any[]> {
++  const res = await asyncRetry(
++    async () => axios.get<string>("https://fonts.google.com/metadata/fonts", {
++      timeout: REQUEST_TIMEOUT_MS,
++      responseType: "text",
++      maxRedirects: 0
++    }),
++    { retries: RETRIES }
++  );
++  // Google may prefix the JSON body with an anti-hijacking token
++  const txt = String(res.data);
++  return JSON.parse(txt.slice(txt.indexOf("{"))).familyMetadataList;
++}
++
++// metadata variant keys "400"/"400i"/"700i" -> classic css API names
++function toClassicVariant(v: string): string {
++  if (v === "400") {
++    return "regular";
++  }
++  if (v === "400i") {
++    return "italic";
++  }
++  return v.endsWith("i") ? `${v.slice(0, -1)}italic` : v;
++}
++
++function toWebfontsData(list: any[]): IGoogleFontsRes {
++  const items: IGoogleFontsResItem[] = _.chain(list)
++    .filter((f) => !f.isBrandFont && !_.isEmpty(f.fonts) && !_.isEmpty(f.subsets))
++    .sortBy((f) => (_.isNumber(f.popularity) ? f.popularity : Number.MAX_SAFE_INTEGER))
++    .map((f) => ({
++      family: f.family,
++      kind: "webfonts#webfont" as const,
++      version: f.lastModified,
++      lastModified: f.lastModified,
++      category: _.defaultTo(f.category, "").toLowerCase().replace(" ", "-"),
++      subsets: _.without<string>(f.subsets, "menu"),
++      variants: _.sortBy(_.keys(f.fonts), (v) => (v === "400" || v === "400i" ? 0 : parseInt(v, 10))).map(toClassicVariant),
++      files: {},
++    }))
++    .value();
++  return { kind: "webfonts#list", items };
++}

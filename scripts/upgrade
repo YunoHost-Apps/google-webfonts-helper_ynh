@@ -12,31 +12,45 @@ source /usr/share/yunohost/helpers
 #=================================================
 ynh_script_progression "Stopping $app's systemd service..."
 
-ynh_systemctl --service="$app" --action="stop" --log_path="systemd"
+ynh_systemctl --service="$app" --action="stop"
 
 #=================================================
-# INSTALL DEPENDENCIES
+# ENSURE DOWNWARD COMPATIBILITY
 #=================================================
-ynh_script_progression "Installing dependencies..."
+ynh_script_progression "Ensuring downward compatibility..."
 
-ynh_nodejs_install
+ynh_app_setting_set_default --key=api_key --value=""
 
 #=================================================
 # DOWNLOAD, CHECK AND UNPACK SOURCE
 #=================================================
 ynh_script_progression "Upgrading source files..."
 
-ynh_setup_source --dest_dir="$install_dir" --full_replace --keep=".env"
+ynh_setup_source --dest_dir="$install_dir" --full_replace --keep=".env start.sh"
+
+chown -R "$app:www-data" "$install_dir"
 
 #=================================================
-# UPDATE A CONFIG FILE
+# BUILD
 #=================================================
-#ynh_script_progression "Updating $app's configuration files..."
+ynh_script_progression "Building $app (this takes a while)..."
 
-#ynh_config_add --template="some_config_file" --destination="$install_dir/some_config_file"
+build_gwfh
 
 #=================================================
-# REAPPLY SYSTEM CONFIGURATIONS
+# UPDATE CONFIG FILES
+#=================================================
+ynh_script_progression "Rewriting $app's configuration files..."
+
+ynh_config_add --template="env" --destination="$install_dir/.env"
+chmod 600 "$install_dir/.env"
+chown root:root "$install_dir/.env"
+
+ynh_config_add --template="start.sh" --destination="$install_dir/start.sh"
+chmod 755 "$install_dir/start.sh"
+
+#=================================================
+# REAPPLY SYSTEM CONFIGURATION
 #=================================================
 ynh_script_progression "Upgrading system configurations related to $app..."
 
@@ -44,18 +58,16 @@ ynh_config_add_nginx
 
 ynh_config_add_systemd
 
-yunohost service add "$app" --description="Self-Host Google Fonts" --log="/var/log/$app/$app.log"
+yunohost service add "$app" --description="Google Webfonts Helper" --log="/var/log/$app/$app.log"
 
 ynh_config_add_logrotate
-
-ynh_config_add_fail2ban --logpath="/var/log/nginx/${domain}-error.log" --failregex="Regex to match into the log for a failed login"
 
 #=================================================
 # START SYSTEMD SERVICE
 #=================================================
 ynh_script_progression "Starting $app's systemd service..."
 
-ynh_systemctl --service="$app" --action="start"
+ynh_systemctl --service="$app" --action="start" --wait_until="Express server listening"
 
 #=================================================
 # END OF SCRIPT
